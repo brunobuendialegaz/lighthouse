@@ -1,0 +1,136 @@
+# Módulo: contratos (`packages/contracts`)
+
+> Diseño; este paquete todavía no existe en el repositorio. Contexto en [arquitectura](../arquitectura.md).
+
+## Qué hace
+
+Define y valida con Zod el contrato HTTP entre los agentes y la app móvil.
+
+## Qué no hace
+
+- No tiene lógica de negocio: ni ordenación de hilos, ni reglas de T3, ni estado de avisos.
+- No depende de Node ni de React Native; solo de `zod`.
+- No guarda ni transporta nada por sí mismo: son esquemas y tipos.
+
+## Ficheros
+
+```text
+packages/contracts/
+├── package.json                  # "@lighthouse/contracts", type module, build tsc -> dist/
+├── tsconfig.json
+└── src/
+    ├── index.ts                  # re-exporta esquemas, tipos y parseSnapshot
+    ├── metrics.schema.ts
+    ├── thread.schema.ts
+    ├── snapshot.schema.ts
+    └── snapshot.schema.test.ts
+```
+
+## Esquemas y funciones principales
+
+### Métricas (`metrics.schema.ts`)
+
+Cada métrica puede ser `null`: un disco que falla, la primera lectura de CPU o un sensor de temperatura ausente no invalidan el snapshot.
+
+```ts
+export const SystemMetricsSchema = z.object({
+  cpuPercent: z.number().min(0).max(100).nullable(),
+  ramUsedGb: z.number().nonnegative().nullable(),
+  ramTotalGb: z.number().positive().nullable(),
+  diskPercent: z.number().min(0).max(100).nullable(),
+  tempC: z.number().min(-50).max(150).nullable(),
+});
+
+export type SystemMetrics = z.infer<typeof SystemMetricsSchema>;
+```
+
+### Hilo (`thread.schema.ts`)
+
+```ts
+export const AttentionStateSchema = z.enum(['none', 'waiting', 'done', 'failed']);
+export const ThreadActivitySchema = z.enum(['running', 'idle', 'stopped']);
+
+export const ThreadSummarySchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    activity: ThreadActivitySchema,
+    attention: AttentionStateSchema,
+    attentionKey: z.string().min(1).nullable(),
+    since: z.number().int().nonnegative(),
+    visitedAt: z.number().int().nonnegative().nullable(),
+  })
+  .superRefine((thread, ctx) => {
+    if (thread.attention !== 'none' && thread.attentionKey === null) {
+      ctx.addIssue({
+        code: 'custom', // Zod 4: ya no se usa z.ZodIssueCode.custom
+        path: ['attentionKey'],
+        message: 'attentionKey es obligatorio cuando attention no es "none"',
+      });
+    }
+  });
+
+export type AttentionState = z.infer<typeof AttentionStateSchema>;
+export type ThreadActivity = z.infer<typeof ThreadActivitySchema>;
+export type ThreadSummary = z.infer<typeof ThreadSummarySchema>;
+```
+
+- `activity` distingue «Trabajando» de «Ocioso/Detenido» cuando `attention` es `none`; `attention` solo indica si necesita atención.
+- `attentionKey` identifica el suceso concreto (id de la petición en `waiting`; id de la ejecución en `done`/`failed`). La app lo combina con su id local de PC para no repetir avisos al reiniciar.
+- `since` es el fin de la ejecución (`done`/`failed`) o la creación de la petición (`waiting`). El agente usa `ahora - since` para los 15 s de confirmación; la app, `collectedAt - since` para el límite de 10 min.
+- `visitedAt` es la última apertura del hilo en el PC; si es `>= since`, la app silencia `done`/`failed`.
+- **Sin** `detail` ni `pendingBackgroundTasks` en la versión 1. Se añadirán como campos opcionales en la fase 6 (el texto de las peticiones, oculto por defecto).
+
+### Snapshot (`snapshot.schema.ts`)
+
+```ts
+export const SnapshotSchema = z.object({
+  schemaVersion: z.literal(1),
+  host: z.string().min(1),
+  collectedAt: z.number().int().nonnegative(),
+  t3Available: z.boolean(),
+  metrics: SystemMetricsSchema,
+  threads: z.array(ThreadSummarySchema),
+});
+
+export type Snapshot = z.infer<typeof SnapshotSchema>;
+export function parseSnapshot(input: unknown): Snapshot;
+```
+
+- `host` es texto libre, no una lista de máquinas concretas, para que el contrato sea público y no nombre equipos.
+- `schemaVersion: 1` detecta desajustes si se actualiza un PC antes que el móvil.
+- `collectedAt` es la hora del agente al construir el snapshot; sirve para avisos y depuración.
+- `t3Available: false` indica que T3 no respondió; `metrics` sigue viniendo y `threads` va vacío.
+- `parseSnapshot` es el único punto de entrada que usan la app y las pruebas.
+
+## Qué usa y quién lo usa
+
+- Usa: `zod` (misma versión major en todo el monorepo).
+- Lo usan: el [agente](../modulos/agente.md) (`metrics`, `t3`, `snapshot`) y la [app](../modulos/app.md) (`api`, `logic`, `data`, `components`).
+
+```mermaid
+flowchart LR
+  Zod["zod"]
+  C["@lighthouse/contracts"]
+  A["apps/agent: metrics, t3, snapshot"]
+  M["apps/mobile: api, logic, data, components"]
+  C --> Zod
+  A --> C
+  M --> C
+```
+
+## Compilación en el monorepo
+
+- `contracts` se compila con `tsc` a `dist/` (`"type": "module"`).
+- Un script en la raíz compila `packages/contracts` antes de arrancar el agente o Metro; en desarrollo se usa `tsc -w`.
+- No hay `metro.config.js`: Expo configura los monorepos desde SDK 52.
+- No se usa `esbuild`/`tsx` para el agente si depende de `emitDecoratorMetadata`.
+
+## Cómo se prueba
+
+- Vitest en `packages/contracts/src/snapshot.schema.test.ts` (en `agent` también Vitest con SWC; en `mobile` se mantiene `node --test` con imports `.ts`).
+- Casos: snapshot válido; métricas a `null`; `attention !== 'none'` con `attentionKey: null` debe fallar; `attention: 'none'` con `attentionKey: null` debe pasar; `schemaVersion` distinto de 1; campos inválidos o tipos cambiados.
+
+## Fase
+
+Fase 1. Se amplía con campos opcionales en las fases 6 y 7.
