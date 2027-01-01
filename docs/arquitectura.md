@@ -224,8 +224,10 @@ La 1.0 llega hasta la fase 5, con el apagado de pantalla incluido.
 
 La 1.0 solo mira. Para una v2 quedan apuntadas, sin diseñar:
 
-- Abrir desde el móvil una conversación que pida elegir y contestarla, con un toque para la opción sugerida.
+- La tarjeta no muestra la pregunta. Al tocarla se abre: si T3 da opciones, se eligen con un toque (la sugerida, destacada); si no las da, hay un botón para grabar la respuesta por voz.
 - Grabar audio, transcribirlo y enviarlo como prompt.
+
+Ver la pregunta al tocar la tarjeta llega antes, en la fase 6; contestar es de la v2. El diseño de la tarjeta debe contar ya con las dos cosas.
 
 Visto en el código de T3 0.1.15, sin probar:
 
@@ -252,7 +254,6 @@ Qué cambia: deja de ser de solo lectura y el texto de las conversaciones llega 
 ## Decisiones pendientes
 
 1. Si el apagado real resulta frágil, ¿vale pantalla en negro? Se decide tras la fase 0.
-2. En la fase 6, ¿el texto de las peticiones se ve de entrada o queda oculto hasta tocarlo?
 
 Ya decidido: los PC y sus claves se meten en una pantalla de ajustes; la app se compila en local con Android Studio; se intenta que arranque sola al encender el móvil (fase 5) y, si resulta muy difícil, se abre a mano.
 

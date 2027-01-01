@@ -30,21 +30,22 @@ Fase de diseño. Documentación repasada con el usuario por bloques (2027-01-01)
 - La app se compila en local (Android Studio, SDK y NDK ya instalados en Omarchy; sin probar a compilar).
 - Arranque automático si no es muy difícil; si no, a mano.
 - La 1.0 llega hasta la fase 5 e incluye apagar la pantalla.
+- La pregunta del agente sale oculta y se ve al tocar la tarjeta (fase 6). En la v2, al tocarla: opciones para elegir si T3 las da; si no, botón para grabar voz. El diseño de la tarjeta ya debe contar con esto.
 - Aprobado reorganizar en monorepo (`mobile/` pasa a `apps/mobile`); sin hacer.
+- El repo se queda público, con licencia MIT.
 
 ## Aplicado sin consultar, por confirmar
-- Repo público (se ofreció hacerlo privado), licencia MIT, hoja de ruta en el README, tema oscuro y orden de los hilos.
+- Hoja de ruta en el README (confirmada con el orden de fases), tema oscuro y orden de los hilos (se deciden al diseñar).
 
 ## Preguntas abiertas
 | Pregunta | Propuesta |
 |---|---|
-| Cuando se vea el texto de las preguntas (fase 6), ¿oculto hasta tocarlo? | Por decidir |
 | Si el apagado real es frágil, ¿vale pantalla en negro? | Decidir tras la fase 0 |
 
 - Redmi Note 12 Pro 5G ya actualizado: HyperOS 2.0.17.0 (UMOMIXM), Android 14, parche 2026-11-01. Falta configurarlo entero.
 
 ## Siguiente (sin aprobar)
-- Diseñar el panel en Figma, preguntando antes cada decisión visual.
+- Diseñar el panel en Figma, preguntando antes cada decisión visual. Pendiente: si la pregunta trae opciones, ¿también botón de voz? (propuesta: sí, más pequeño).
 - Configurar el Redmi y ver en él el panel de ejemplo con Expo Go.
 - Fase 0: token de solo lectura de T3, mirar la API y probar la pantalla (pide build propia).
 - Primera versión útil: fases 1 a 3 (pantalla siempre encendida).
