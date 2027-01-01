@@ -25,12 +25,13 @@ El panel solo lee: desde él no se puede controlar ningún equipo.
 ## Hoja de ruta
 
 - [x] Pantalla dividida con datos de ejemplo
-- [ ] Servicio en cada PC con los hilos y los recursos reales
+- [ ] Servicio en Omarchy con los hilos, los recursos y las cuotas reales
 - [ ] Sonido y vibración: insistir si hay una pregunta, una sola vez si un hilo termina
+- [ ] El mismo servicio en CachyOS
+- [ ] Pantalla según el PC principal: encendida mientras da datos, apagada cuando no, sin desbloquear
 - [ ] Qué está preguntando cada hilo
 - [ ] Delegados en marcha y aviso de hilos atascados
-- [ ] Pantalla según el estado del PC: fija mientras responde, apagada cuando no, sin desbloquear
-- [ ] Cuotas de los proveedores, PR pendientes y procesos olvidados
+- [ ] PR pendientes y procesos olvidados
 
 ### Límites de Android que hay que probar
 

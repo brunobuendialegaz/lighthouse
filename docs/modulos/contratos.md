@@ -84,15 +84,29 @@ export type ThreadSummary = z.infer<typeof ThreadSummarySchema>;
 ### Snapshot (`snapshot.schema.ts`)
 
 ```ts
+export const T3StatusSchema = z.enum(['ok', 'down', 'unauthorized', 'incompatible']);
+
+export const QuotaSchema = z.object({
+  provider: z.string().min(1),                          // "claude", "opencode", "antigravity"
+  usedPercent: z.number().min(0).max(100).nullable(),   // ventana de sesión
+  resetsAt: z.number().int().nonnegative().nullable(),
+  windowMins: z.number().int().positive().nullable(),
+  checkedAt: z.number().int().nonnegative().nullable(), // cuándo lo consultó T3
+});
+
 export const SnapshotSchema = z.object({
   schemaVersion: z.literal(1),
   host: z.string().min(1),
   collectedAt: z.number().int().nonnegative(),
-  t3Available: z.boolean(),
+  t3Status: T3StatusSchema,
+  skippedThreads: z.number().int().nonnegative(),
   metrics: SystemMetricsSchema,
+  quotas: z.array(QuotaSchema),                          // vacío si este PC no las publica
   threads: z.array(ThreadSummarySchema),
 });
 
+export type T3Status = z.infer<typeof T3StatusSchema>;
+export type Quota = z.infer<typeof QuotaSchema>;
 export type Snapshot = z.infer<typeof SnapshotSchema>;
 export function parseSnapshot(input: unknown): Snapshot;
 ```
@@ -100,7 +114,8 @@ export function parseSnapshot(input: unknown): Snapshot;
 - `host` es texto libre, no una lista de máquinas concretas, para que el contrato sea público y no nombre equipos.
 - `schemaVersion: 1` detecta desajustes si se actualiza un PC antes que el móvil.
 - `collectedAt` es la hora del agente al construir el snapshot; sirve para avisos y depuración.
-- `t3Available: false` indica que T3 no respondió; `metrics` sigue viniendo y `threads` va vacío.
+- `t3Status` sustituye al antiguo booleano: `ok` si T3 respondió con la forma esperada; `down` si falló la consulta (timeout, conexión rechazada u otro error HTTP); `unauthorized` si T3 respondió 401; `incompatible` si la respuesta no tiene la forma esperada en conjunto. `metrics` y `threads` pueden venir igualmente (las métricas pueden ser `null`; `threads` puede ir vacío).
+- `skippedThreads` es el número de hilos que el agente descartó por no validar sus campos (entero >= 0). Un hilo inválido no tumba la lista. La app muestra T3 con problemas o con `skippedThreads > 0` como aviso dentro del panel, sin cambiar la señal `online`.
 - `parseSnapshot` es el único punto de entrada que usan la app y las pruebas.
 
 ## Qué usa y quién lo usa
@@ -129,7 +144,7 @@ flowchart LR
 ## Cómo se prueba
 
 - Vitest en `packages/contracts/src/snapshot.schema.test.ts` (en `agent` también Vitest con SWC; en `mobile` se mantiene `node --test` con imports `.ts`).
-- Casos: snapshot válido; métricas a `null`; `attention !== 'none'` con `attentionKey: null` debe fallar; `attention: 'none'` con `attentionKey: null` debe pasar; `schemaVersion` distinto de 1; campos inválidos o tipos cambiados.
+- Casos: snapshot válido; métricas a `null`; `attention !== 'none'` con `attentionKey: null` debe fallar; `attention: 'none'` con `attentionKey: null` debe pasar; `t3Status` válido e inválido; `skippedThreads` negativo falla; `schemaVersion` distinto de 1; campos inválidos o tipos cambiados.
 
 ## Fase
 
