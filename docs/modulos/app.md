@@ -1,6 +1,6 @@
 # Módulo: app (`apps/mobile`)
 
-> Diseño del monorepo; hoy solo existe el boceto en `mobile/` con datos de ejemplo (su destino está al final). Contexto en [arquitectura](../arquitectura.md).
+> Diseño del monorepo; hoy solo existe `mobile/`, con el diseño aprobado y datos de ejemplo (su destino está al final). Contexto en [arquitectura](../arquitectura.md).
 
 ## Qué hace
 
@@ -57,10 +57,12 @@ apps/mobile/
     │   ├── useScreenPower.ts
     │   └── useBurnInGuard.ts
     ├── components/
-    │   ├── ThreadCard.tsx
-    │   ├── HostCard.tsx
-    │   ├── MeterBar.tsx
+    │   ├── Background.tsx              # luces de fondo y latido
+    │   ├── HeroCard.tsx                # bloque grande
+    │   ├── ThreadRow.tsx
+    │   ├── HostPanel.tsx
     │   ├── QuotaStrip.tsx
+    │   ├── Icon.tsx
     │   └── ErrorBanner.tsx
     └── screens/
         ├── PanelScreen.tsx
@@ -233,7 +235,8 @@ export function getVisibleThreads(
 | `attention: none` y `activity: running` | `running` |
 | `attention: none` y `activity: idle` o `stopped` | `seen` |
 
-- `getVisibleThreads` no filtra por `parentThreadId` (el agente ya quitó subagentes) y ordena por grupo `asks`/`asks_muted`, `failed`, `done`, `running`, `seen`, y dentro de cada grupo por `since` más reciente. Devuelve un array nuevo.
+- `getVisibleThreads` no filtra por `parentThreadId` (el agente ya quitó subagentes) y ordena por grupo `asks`, `asks_muted`, `failed`, `done`, `running`, `seen`. Las preguntas van de la más antigua a la más reciente; los demás grupos, por `since` más reciente. Devuelve un array nuevo.
+- El primero ocupa el bloque grande solo si es `asks`, `asks_muted`, `failed` o `done`; si no, no hay bloque y las filas son más altas.
 - **Usa / lo usan:** usa `@lighthouse/contracts` y tipos de `api/hostStatus.ts`; lo usan `PanelScreen`, `ThreadCard`, `alerts` y `screen`.
 - **Pruebas:** `sortThreads.test.ts` actualizado a `PanelThread`, `attention` + `activity`, `visitedAt >= since`, `asks_muted`, claves `eventKey`, sin grupo «segundo plano» y sin filtro por `parentThreadId`.
 - **Fase:** 2.
@@ -368,7 +371,7 @@ export function useBurnInGuard(enabled: boolean): { offsetX: number; offsetY: nu
 
 - `modules/screen-power` se mantiene **mínimo**: sin estrategias cerradas ni firmas especulativas; la interfaz y los detalles nativos se definen al acabar la prueba de fase 0. Un módulo nativo propio no funciona en Expo Go: exige una build de desarrollo.
 - `useScreenPower` parte de `initialScreenState` (cuenta desde el arranque), aplica `nextScreenState` en el mismo tic de 1 s y manda la señal a `expo-keep-awake` (equivalente a `navigator.wakeLock`) y al módulo nativo. Sin PCs configurados o sin principal, la pantalla queda encendida con «configura un PC», fuera de esta máquina de estados.
-- `useBurnInGuard` desplaza el contenido 2–4 px cada pocos minutos para evitar quemado del AMOLED (efecto de píxeles retenidos en pantallas OLED).
+- `useBurnInGuard` desplaza el contenido hasta 2 dp cada 3 minutos para evitar quemado del AMOLED (efecto de píxeles retenidos en pantallas OLED).
 - **Android, en una frase cada cosa:**
   - Al apagarse la pantalla, la Activity pasa a segundo plano (como una pestaña que se oculta) y React Native congela los temporizadores JS; por eso el tic de 1 s deja de correr.
   - TanStack Query no pausa el sondeo por sí mismo en React Native; el que para los temporizadores es React Native. Un foreground service (servicio con notificación persistente, parecido a un service worker con notificación obligatoria) o un wakelock no bastan solos: haría falta sondeo nativo o una tarea headless.
@@ -394,21 +397,21 @@ export function SettingsModal(props: {
   onSave: (next: HostConfigWithToken[]) => Promise<void>;
   onClose: () => void;
 }): JSX.Element;
-export function ThreadCard(props: {
+export function HeroCard(props: {
   thread: PanelThread;
   state: ThreadViewState;
   onAction: () => void; // en asks silencia; en done/failed marca visto
 }): JSX.Element;
-export function HostCard(props: { entry: HostSnapshotEntry }): JSX.Element;
-export function MeterBar(props: { label: string; valueText: string; percent: number; color: string }): JSX.Element;
+export function ThreadRow(props: { thread: PanelThread; state: ThreadViewState; onPress?: () => void }): JSX.Element;
+export function HostPanel(props: { entry: HostSnapshotEntry }): JSX.Element;
 export function QuotaStrip(props: { quotas: readonly Quota[] }): JSX.Element; // una barra pequeña por proveedor
 export function ErrorBanner(props: { entries: readonly HostSnapshotEntry[]; hasDeviceNetwork: boolean }): JSX.Element | null;
 ```
 
 - `PanelScreen` tiene el **único tic de 1 s** (`nowMs` en estado) y lo pasa a `useAlertRunner` y `useScreenPower`; también refresca el reloj de la cabecera. Los datos llegan de `useHostSnapshots` y los ajustes de `useHostConfigs`.
-- `ThreadCard` permite pulsar también en `asks` para silenciar sin quitar la tarjeta de arriba; no muestra `detail` en la versión 1 (llega en fase 6) y usa `since`.
-- `HostCard` soporta métricas `null` (muestra «—») y errores diferenciados (401, 502 u otros) frente a «sin respuesta». Si `t3Status` no es `ok` o `skippedThreads > 0`, muestra un aviso **dentro del panel**, sin cambiar la señal `online`.
-- `QuotaStrip` está siempre visible en el panel, en pequeño: tres barras (Claude, OpenCode, Antigravity) con el porcentaje que queda y el tiempo hasta el reinicio, como las de T3. Con `windowMins` pinta además la marca de cuánto lleva la ventana. Sin dato muestra «—». Las cuotas son de la cuenta, así que salen solo del snapshot del PC principal.
+- `HeroCard` y `ThreadRow` permiten pulsar en `asks` para silenciar sin quitarla de su sitio; no muestran `detail` en la versión 1 (llega en fase 6) y usan `since`.
+- `HostPanel` soporta métricas `null` (muestra «—») y errores diferenciados (401, 502 u otros) frente a «sin respuesta». Si `t3Status` no es `ok` o `skippedThreads > 0`, muestra un aviso **dentro del panel**, sin cambiar la señal `online`.
+- `QuotaStrip` está siempre visible en el panel, en pequeño: tres barras (Claude, OpenCode, Antigravity) con el porcentaje que queda y el tiempo hasta el reinicio, como las de T3. Con `windowMins` pinta además la marca de cuánto queda de la ventana. Sin dato muestra «—». Las cuotas son de la cuenta, así que salen solo del snapshot del PC principal.
 - `theme.ts`: `stateColors` se adapta a `ThreadViewState` (quita `background`, añade `asks_muted`).
 - `App.tsx`: añade `QueryClientProvider`; `SafeAreaProvider`, `StatusBar hidden` y bloqueo de orientación horizontal se mantienen; `useKeepAwake` pasa a `useScreenPower` en la fase 5.
 - **Usa / lo usan:** usa `theme`, `config`, `api`, `logic`, `alerts` y `screen`; lo usa `App.tsx`.
@@ -447,16 +450,14 @@ Aunque los datos no cambien, cada segundo se reevalúan avisos (repetición de `
 | [mobile/App.tsx](../../mobile/App.tsx) | `apps/mobile/App.tsx` | Añade `QueryClientProvider`; `useKeepAwake` pasa a `useScreenPower` en fase 5. |
 | `mobile/assets/*` | `apps/mobile/assets/*` | Se conservan. |
 | [mobile/src/types.ts](../../mobile/src/types.ts) | **Se elimina** | Lo reemplazan `@lighthouse/contracts` y los tipos locales de vista (`PanelThread`, `HostConnectionState`). |
-| [mobile/src/theme.ts](../../mobile/src/theme.ts) | `apps/mobile/src/theme.ts` | Ajusta `stateColors` a `ThreadViewState`: quita `background`, añade `asks_muted`. |
+| [mobile/src/theme.ts](../../mobile/src/theme.ts) | `apps/mobile/src/theme.ts` | Sin cambios de fondo. |
 | [mobile/src/data/mock.ts](../../mobile/src/data/mock.ts) | `apps/mobile/src/data/mock.ts` | Se adapta al formato `Snapshot` (`t3Status`, `skippedThreads`) para desarrollo sin agentes. |
-| [mobile/src/logic/sortThreads.ts](../../mobile/src/logic/sortThreads.ts) | `apps/mobile/src/logic/sortThreads.ts` (con `threadModel.ts` nuevo) | Usa `PanelThread`, `attention` + `activity`, `visitedAt >= since` y `eventKey`; deja de filtrar `parentThreadId` y el grupo «segundo plano». |
-| [mobile/src/logic/sortThreads.test.ts](../../mobile/src/logic/sortThreads.test.ts) | `apps/mobile/src/logic/sortThreads.test.ts` | Nuevas reglas: `visitedAt`, `asks_muted`, sin `background`. |
-| [mobile/src/screens/PanelScreen.tsx](../../mobile/src/screens/PanelScreen.tsx) | `apps/mobile/src/screens/PanelScreen.tsx` | Sustituye mocks y `seenIds` en memoria por `useHostSnapshots`, `useAlertRunner`, `useScreenPower`, `ErrorBanner`, `SettingsModal` y el tic de 1 s. |
-| [mobile/src/components/HostCard.tsx](../../mobile/src/components/HostCard.tsx) | `apps/mobile/src/components/HostCard.tsx` | Recibe `HostSnapshotEntry`; soporta `tempC: null`, errores diferenciados y aviso interno si T3 tiene problemas o `skippedThreads > 0`. |
-| [mobile/src/components/MeterBar.tsx](../../mobile/src/components/MeterBar.tsx) | `apps/mobile/src/components/MeterBar.tsx` | Sin cambios. |
-| [mobile/src/components/ThreadCard.tsx](../../mobile/src/components/ThreadCard.tsx) | `apps/mobile/src/components/ThreadCard.tsx` | Pulsable en `asks` para silenciar; usa `PanelThread` y `since`; oculta `detail` si es `null`. |
+| [mobile/src/logic/](../../mobile/src/logic/) | `apps/mobile/src/logic/` | `sortThreads.ts` pasa a `PanelThread`, `attention` + `activity`, `visitedAt >= since` y `eventKey`, y deja de filtrar `parentThreadId`. Niveles, cuotas, textos y latido (`beat.ts`) se conservan. |
+| [mobile/src/screen/useBurnInGuard.ts](../../mobile/src/screen/useBurnInGuard.ts) | `apps/mobile/src/screen/useBurnInGuard.ts` | Sin cambios. |
+| [mobile/src/screens/PanelScreen.tsx](../../mobile/src/screens/PanelScreen.tsx) | `apps/mobile/src/screens/PanelScreen.tsx` | Sustituye mocks y vistos en memoria por `useHostSnapshots`, `useAlertRunner`, `useScreenPower`, `ErrorBanner`, `SettingsModal` y el tic de 1 s. |
+| [mobile/src/components/](../../mobile/src/components/) | `apps/mobile/src/components/` | Reciben `PanelThread` y `HostSnapshotEntry`; `HostPanel` añade los errores diferenciados y el aviso interno si T3 tiene problemas o `skippedThreads > 0`. |
 
 ## Pruebas y fases
 
 - En `mobile` se mantiene `node --test` con imports `.ts` para la lógica pura y `fetchSnapshot`.
-- Por fase: base (boceto) → fase 2 (`config`, `api`, modelo de hilos, componentes con datos reales) → fase 3 (`alerts`) → fase 5 (`screen`, build propia) → fase 6 (detalle) → fase 7 (extras).
+- Por fase: base (diseño con datos de ejemplo) → fase 2 (`config`, `api`, modelo de hilos, componentes con datos reales) → fase 3 (`alerts`) → fase 5 (`screen`, build propia) → fase 6 (detalle) → fase 7 (extras).

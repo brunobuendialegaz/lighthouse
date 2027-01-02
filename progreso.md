@@ -1,7 +1,7 @@
 # Progreso
 
-## Dónde estamos (traspaso del 2027-01-01)
-Fase de diseño. Documentación repasada con el usuario por bloques (2027-01-01); quedan las preguntas abiertas. Solo existe código de la pantalla con datos de ejemplo en `mobile/`.
+## Dónde estamos (2027-01-02)
+Diseño aprobado y funcionando en el Redmi con datos de ejemplo (`mobile/`). Empieza la fase 0.
 
 ## Cómo trabajar con el usuario
 - En español. Proponer cada paso y esperar respuesta antes de hacerlo. Enseñar antes de publicar.
@@ -33,6 +33,17 @@ Fase de diseño. Documentación repasada con el usuario por bloques (2027-01-01)
 - La pregunta del agente sale oculta y se ve al tocar la tarjeta (fase 6). En la v2, al tocarla: opciones para elegir si T3 las da; si no, botón para grabar voz. El diseño de la tarjeta ya debe contar con esto.
 - Aprobado reorganizar en monorepo (`mobile/` pasa a `apps/mobile`); sin hacer.
 - El repo se queda público, con licencia MIT.
+- El emparejado por QR se deja para la publicación.
+- Diseño: hilos siempre a la izquierda, con el 50 % o el 66 % del ancho; a la derecha, los recursos repartidos entre los equipos; abajo, una fila fina con las cuotas en el color de cada suscripción. Tema oscuro y texto blanco. Le encanta el glassmorphism, pero quiere ver ideas nuevas antes de elegir. El móvil se mira a unos 60 cm.
+- Dirección visual elegida (2027-01-01): estilo cristal (propuesta A) con la distribución de foco (propuesta C, 66/33). Las barras de cuota quedan como están.
+- Bloque grande translúcido (E1). Solo aparece si tiene sentido (pregunta, error o terminado sin ver); si no, lista de cinco. Con dos esperas, ocupa el bloque la más antigua.
+- La luz del fondo solo toma color con una alerta (amarillo pregunta, verde terminado, rojo error) y se mueve solo en ese momento, no todo el rato.
+- Luz de fondo: latido, y queda tenue hasta marcar como visto. Una pregunta repite latido y sonido cada minuto; terminado y error, una vez. La regla del bloque grande y el desplazamiento de píxeles quedan aprobados.
+- Columnas de los equipos en gris; ámbar o rojo solo con temperatura o uso muy altos. Diseño final en Figma: marcos «Final 1» a «Final 5».
+- Se probó spatial UI (marco «Spatial 1» en Figma) y se descartó: se sigue con el cristal.
+- Umbrales aprobados: temperatura ámbar 75° y roja 85°; CPU, RAM y disco ámbar 80 % y rojo 90 % (la CPU, solo si se mantiene 30 s).
+- Skills de diseño `impeccable` (solo como guía) y `web-design-guidelines`, instaladas en el proyecto y fuera de git (`.agents/skills`, excluidas en `.git/info/exclude`).
+- Objetivo tras la 1.0: poder publicarla para otras personas con Linux. Se trabaja sin cerrar esa puerta (nada fijado a estos PC, proveedores y sensor configurables). Detalle en `docs/arquitectura.md`, «Publicación».
 
 ## Aplicado sin consultar, por confirmar
 - Hoja de ruta en el README (confirmada con el orden de fases), tema oscuro y orden de los hilos (se deciden al diseñar).
@@ -44,9 +55,11 @@ Fase de diseño. Documentación repasada con el usuario por bloques (2027-01-01)
 
 - Redmi Note 12 Pro 5G ya actualizado: HyperOS 2.0.17.0 (UMOMIXM), Android 14, parche 2026-11-01. Falta configurarlo entero.
 
-## Siguiente (sin aprobar)
-- Diseñar el panel en Figma, preguntando antes cada decisión visual. Pendiente: si la pregunta trae opciones, ¿también botón de voz? (propuesta: sí, más pequeño).
-- Configurar el Redmi y ver en él el panel de ejemplo con Expo Go.
+## Siguiente
+- Hecho (2027-01-02): diseño «Final 1–5» en `mobile/`, aprobado por el usuario en el Redmi, incluidos «Silenciada ·», la fila de pregunta en ámbar y el margen inferior fijo de 12. 46 pruebas, tipos y lint pasan. Documentación ajustada.
+- Pruebas en el Redmi: HyperOS no deja inyectar toques ni despertarlo por adb, y `am force-stop` de Expo Go deja la pantalla bloqueada; para recargar, mensaje `reload` de Metro y `am start`.
+- Redmi (2027-01-02): conectado por USB a Omarchy con Expo Go 58; el boceto antiguo se ve bien. Pantalla de 873×393 dp, recorte de cámara de 34 dp y barra de gestos de 16 dp.
+- Orden aprobado (2027-01-02): fase 0 completa, con prioridad para sus dos pruebas (API de T3 y control de la pantalla del móvil), y después la fase 1.
 - Fase 0: token de solo lectura de T3, mirar la API y probar la pantalla (pide build propia).
 - Primera versión útil: fases 1 a 3 (pantalla siempre encendida).
 

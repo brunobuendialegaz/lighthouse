@@ -2,7 +2,7 @@
 
 Un Android en horizontal sobre la mesa que avisa cuando un agente de [T3 Code](https://github.com/pingdotgg/t3code) necesita atención y muestra cómo van los equipos.
 
-> Primer boceto: la pantalla funciona con datos de ejemplo. Todavía no se conecta a nada.
+> En desarrollo: el diseño ya funciona en el móvil con datos de ejemplo. Todavía no se conecta a nada.
 
 ## El problema
 
@@ -10,9 +10,13 @@ Con varios hilos a la vez es fácil no enterarse de que uno ha terminado o está
 
 ## La idea
 
-| Mitad izquierda | Mitad derecha |
+| Zona | Qué muestra |
 |---|---|
-| Hilos de T3 de todos los equipos, primero los que te esperan | CPU, RAM, disco y temperatura de cada equipo |
+| Izquierda (dos tercios) | Hilos de T3 de todos los equipos; lo que espera, falla o termina ocupa un bloque grande |
+| Derecha | CPU, RAM, disco y temperatura de cada equipo |
+| Abajo | Cuota de sesión de Claude, OpenCode y Antigravity |
+
+La luz del fondo late con el color del aviso: ámbar si hay una pregunta, verde al terminar y rojo si falla.
 
 ```mermaid
 flowchart LR
@@ -24,7 +28,8 @@ El panel solo lee: desde él no se puede controlar ningún equipo.
 
 ## Hoja de ruta
 
-- [x] Pantalla dividida con datos de ejemplo
+- [x] Diseño en el móvil con datos de ejemplo
+- [ ] Pruebas previas: la API de T3 y el control de la pantalla del móvil
 - [ ] Servicio en Omarchy con los hilos, los recursos y las cuotas reales
 - [ ] Sonido y vibración: insistir si hay una pregunta, una sola vez si un hilo termina
 - [ ] El mismo servicio en CachyOS
@@ -47,16 +52,17 @@ npm install
 npx expo start
 ```
 
-Escanea el código QR con Expo Go. `npm test` ejecuta las pruebas del orden de los hilos.
+Escanea el código QR con Expo Go. `npm test` ejecuta las pruebas de la lógica y `npm run lint` revisa el código. Con datos de ejemplo, al tocar el nombre de un equipo se cambia de escena.
 
 ## Mapa del código, pensando en web
 
 | Fichero en `mobile/` | Qué es | Parecido en web |
 |---|---|---|
 | `App.tsx` | Componente raíz: pantalla encendida y en horizontal (lo arranca `index.ts`) | `App.tsx` |
-| `src/screens/PanelScreen.tsx` | Las dos mitades | Una página |
-| `src/components/` | Tarjetas y barras | Componentes de React |
-| `src/logic/sortThreads.ts` | Qué hilo va primero | Lógica sin interfaz |
+| `src/screens/PanelScreen.tsx` | El panel | Una página |
+| `src/components/` | Bloque, filas, equipos, cuotas y luces | Componentes de React |
+| `src/logic/` | Qué hilo va primero, cuándo late la luz, cuotas y textos | Lógica sin interfaz |
+| `src/screen/useBurnInGuard.ts` | Mueve un poco el contenido para no quemar la pantalla | Un hook |
 | `src/data/mock.ts` | Datos de ejemplo | Respuesta falsa de una API |
 | `src/theme.ts` | Colores | Variables CSS |
 

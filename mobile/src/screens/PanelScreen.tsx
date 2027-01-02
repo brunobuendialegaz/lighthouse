@@ -1,166 +1,287 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { HostCard } from '../components/HostCard';
-import { ThreadCard } from '../components/ThreadCard';
-import { mockHosts, mockThreads } from '../data/mock';
-import { getThreadState, getVisibleThreads } from '../logic/sortThreads';
+import { useEffect, useMemo, useReducer, useState } from 'react';
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Background } from '../components/Background';
+import { HeroCard } from '../components/HeroCard';
+import { HostPanel } from '../components/HostPanel';
+import { QuotaStrip } from '../components/QuotaStrip';
+import { ThreadRow } from '../components/ThreadRow';
+import { buildScene, SCENE_COUNT } from '../data/mock';
+import {
+  beatReducer,
+  colorForHeroState,
+  hasUnmutedQuestion,
+  initialBeatState,
+  QUESTION_BEAT_INTERVAL_MS,
+  type BeatEvent,
+} from '../logic/beat';
+import { getThreadLayout, getThreadState } from '../logic/sortThreads';
+import { useBurnInGuard } from '../screen/useBurnInGuard';
 import { colors } from '../theme';
 
-function formatClock(date: Date): string {
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${hours}:${minutes}`;
-}
-
-function waitingText(count: number): string {
-  if (count === 0) {
-    return 'Nada te espera';
-  }
-  if (count === 1) {
-    return '1 te espera';
-  }
-  return `${count} te esperan`;
-}
-
 export function PanelScreen() {
-  const [seenIds, setSeenIds] = useState<ReadonlySet<string>>(new Set());
-  const [clock, setClock] = useState(() => new Date());
+  const insets = useSafeAreaInsets();
+  const { offsetX, offsetY } = useBurnInGuard();
 
-  // Cada 30 s refresca la hora y, de paso, los "hace N min" de las tarjetas.
+  const [initial] = useState(() => {
+    const timestamp = Date.now();
+    return { now: timestamp, scene: buildScene(0, timestamp) };
+  });
+  const [now, setNow] = useState(initial.now);
+  const [sceneIndex, setSceneIndex] = useState(0);
+  const [scene, setScene] = useState(initial.scene);
+  const [seenIds, setSeenIds] = useState<ReadonlySet<string>>(
+    () => new Set(initial.scene.seenIds)
+  );
+  const [mutedIds, setMutedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [beatState, beatDispatch] = useReducer(
+    beatReducer,
+    undefined,
+    () => initialBeatState()
+  );
+
+  // Un tic de 30 s refresca los textos de tiempo.
   useEffect(() => {
-    const timer = setInterval(() => setClock(new Date()), 30_000);
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
-  const visibleThreads = useMemo(() => getVisibleThreads(mockThreads, seenIds), [seenIds]);
-  const waitingCount = visibleThreads.filter(
-    (thread) => getThreadState(thread, seenIds) === 'asks'
-  ).length;
+  // Reducir movimiento se consulta al arrancar y se escucha si cambia.
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (alive) {
+          beatDispatch({ type: 'reduceMotion', value });
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          beatDispatch({ type: 'reduceMotion', value: false });
+        }
+      });
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+      beatDispatch({ type: 'reduceMotion', value });
+    });
+    return () => {
+      alive = false;
+      subscription.remove();
+    };
+  }, []);
 
-  function markSeen(id: string) {
-    setSeenIds((previous) => {
-      if (previous.has(id)) {
-        return previous;
-      }
-      const next = new Set(previous);
-      next.add(id);
-      return next;
+  useEffect(() => {
+    beatDispatch({
+      type: 'sync',
+      nowMs: now,
+      threads: scene.threads,
+      seenIds,
+      mutedIds,
+    });
+  }, [now, scene, seenIds, mutedIds]);
+
+  const hasQuestion = useMemo(
+    () => hasUnmutedQuestion(scene.threads, seenIds, mutedIds),
+    [scene.threads, seenIds, mutedIds]
+  );
+
+  // Latido ámbar cada 60 s mientras haya una pregunta sin silenciar.
+  useEffect(() => {
+    if (!hasQuestion) {
+      return;
+    }
+    const anchor = beatState.questionAnchorMs;
+    const delay =
+      anchor === null ? 0 : Math.max(0, anchor + QUESTION_BEAT_INTERVAL_MS - Date.now());
+    const timer = setTimeout(() => {
+      beatDispatch({
+        type: 'sync',
+        // Android puede disparar 1 ms antes; sin esto el latido se retrasaría.
+        nowMs: Math.max(Date.now(), anchor === null ? 0 : anchor + QUESTION_BEAT_INTERVAL_MS),
+        threads: scene.threads,
+        seenIds,
+        mutedIds,
+      });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [hasQuestion, beatState.questionAnchorMs, scene.threads, seenIds, mutedIds]);
+
+  const layout = useMemo(
+    () => getThreadLayout(scene.threads, seenIds, mutedIds),
+    [scene.threads, seenIds, mutedIds]
+  );
+  const restColor = colorForHeroState(layout.heroState);
+
+  function muteThread(id: string) {
+    if (mutedIds.has(id)) {
+      return;
+    }
+    const next = new Set(mutedIds);
+    next.add(id);
+    setMutedIds(next);
+    beatDispatch({
+      type: 'mute',
+      threadId: id,
+      nowMs: Date.now(),
+      threads: scene.threads,
+      seenIds,
+      mutedIds: next,
     });
   }
 
+  function markSeen(id: string) {
+    if (seenIds.has(id)) {
+      return;
+    }
+    const next = new Set(seenIds);
+    next.add(id);
+    setSeenIds(next);
+    beatDispatch({
+      type: 'markSeen',
+      threadId: id,
+      nowMs: Date.now(),
+      threads: scene.threads,
+      seenIds: next,
+      mutedIds,
+    });
+  }
+
+  function goToNextScene() {
+    const nextIndex = (sceneIndex + 1) % SCENE_COUNT;
+    const nextNow = Date.now();
+    const nextScene = buildScene(nextIndex, nextNow);
+    const nextSeen = new Set(nextScene.seenIds);
+    const nextMuted = new Set<string>();
+    setSceneIndex(nextIndex);
+    setNow(nextNow);
+    setScene(nextScene);
+    setSeenIds(nextSeen);
+    setMutedIds(nextMuted);
+    beatDispatch({
+      type: 'scene',
+      nowMs: nextNow,
+      threads: nextScene.threads,
+      seenIds: nextSeen,
+      mutedIds: nextMuted,
+    });
+  }
+
+  function handleHeroAction() {
+    if (!layout.hero || !layout.heroState) {
+      return;
+    }
+    if (layout.heroState === 'asks') {
+      muteThread(layout.hero.id);
+    } else if (layout.heroState === 'failed' || layout.heroState === 'done') {
+      markSeen(layout.hero.id);
+    }
+  }
+
+  function handleBeatEnd(beat: BeatEvent) {
+    beatDispatch({ type: 'end', beat });
+  }
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
-      <View style={styles.columns}>
-        {/* Mitad izquierda: hilos de T3 */}
-        <View style={styles.column}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Hilos de T3</Text>
-            <View style={[styles.counter, waitingCount > 0 && styles.counterActive]}>
-              <Text style={[styles.counterText, waitingCount > 0 && styles.counterTextActive]}>
-                {waitingText(waitingCount)}
-              </Text>
-            </View>
-          </View>
+    <View style={styles.root}>
+      <Background
+        restColor={restColor}
+        beat={beatState.active}
+        onBeatEnd={handleBeatEnd}
+      />
 
-          <ScrollView
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator
-          >
-            {visibleThreads.map((thread) => (
-              <ThreadCard
-                key={thread.id}
-                thread={thread}
-                state={getThreadState(thread, seenIds)}
-                onPress={() => markSeen(thread.id)}
+      <View
+        style={[
+          styles.content,
+          {
+            paddingLeft: Math.max(28, insets.left + 2),
+            paddingRight: Math.max(28, insets.right + 2),
+            paddingTop: Math.max(14, insets.top + 2),
+            // La barra de gestos está oculta, pero el Redmi sigue informando 16 de margen:
+            // usarlo recortaría la tercera fila.
+            paddingBottom: 12,
+            transform: [{ translateX: offsetX }, { translateY: offsetY }],
+          },
+        ]}
+      >
+        <View style={styles.topRow}>
+          <View style={styles.leftColumn}>
+            {layout.hero && layout.heroState && (
+              <HeroCard
+                thread={layout.hero}
+                state={layout.heroState}
+                now={now}
+                onAction={handleHeroAction}
               />
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Mitad derecha: recursos de los equipos */}
-        <View style={[styles.column, styles.rightColumn]}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Recursos</Text>
-            <Text style={styles.clock}>{formatClock(clock)}</Text>
+            )}
+            <ScrollView
+              style={[styles.list, layout.hero && styles.listWithHero]}
+              contentContainerStyle={{ gap: layout.hero ? 7 : 4 }}
+              showsVerticalScrollIndicator={false}
+            >
+              {layout.rows.map((thread) => {
+                const state = getThreadState(thread, seenIds, mutedIds);
+                const onPress =
+                  state === 'asks'
+                    ? () => muteThread(thread.id)
+                    : state === 'failed' || state === 'done'
+                      ? () => markSeen(thread.id)
+                      : undefined;
+                return (
+                  <ThreadRow
+                    key={thread.id}
+                    thread={thread}
+                    state={state}
+                    now={now}
+                    height={layout.hero ? 46 : 62}
+                    onPress={onPress}
+                  />
+                );
+              })}
+            </ScrollView>
           </View>
 
-          <ScrollView
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {mockHosts.map((host) => (
-              <HostCard key={host.name} host={host} />
+          <View style={styles.rightColumn}>
+            {scene.hosts.map((host) => (
+              <HostPanel key={host.name} host={host} onNamePress={goToNextScene} />
             ))}
-          </ScrollView>
+          </View>
         </View>
+
+        <QuotaStrip quotas={scene.quotas} now={now} />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  root: {
     flex: 1,
     backgroundColor: colors.background,
   },
-  columns: {
+  content: {
+    flex: 1,
+    gap: 10,
+  },
+  topRow: {
     flex: 1,
     flexDirection: 'row',
+    gap: 12,
+    minHeight: 0,
   },
-  column: {
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: 4,
+  leftColumn: {
+    flex: 540,
     minWidth: 0,
+    minHeight: 0,
   },
   rightColumn: {
-    borderLeftWidth: 1,
-    borderLeftColor: colors.border,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-    minHeight: 28,
-  },
-  headerTitle: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  counter: {
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    backgroundColor: colors.surfaceAlt,
-  },
-  counterActive: {
-    backgroundColor: colors.amber,
-  },
-  counterText: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  counterTextActive: {
-    color: '#1f1502',
-  },
-  clock: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    flex: 265,
+    minWidth: 0,
+    minHeight: 0,
+    gap: 6,
   },
   list: {
     flex: 1,
   },
-  listContent: {
-    gap: 8,
-    paddingBottom: 8,
+  listWithHero: {
+    marginTop: 8,
   },
 });

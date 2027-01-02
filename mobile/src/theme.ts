@@ -1,83 +1,119 @@
-import type { ThreadState } from './logic/sortThreads';
+import { createContext, useContext } from 'react';
+import type { HeroState, ThreadState } from './logic/sortThreads';
 
 export const colors = {
-  background: '#0d1014',
-  surface: '#161b22',
-  surfaceAlt: '#1c222b',
-  border: '#2a313c',
-  text: '#e8ebf0',
-  textMuted: '#9aa3b2',
-  textFaint: '#66707f',
-  amber: '#f5a524',
-  red: '#ef5350',
-  green: '#3fb950',
-  blue: '#58a6ff',
-  gray: '#7d8794',
-};
+  background: '#07080D',
+  white: '#FFFFFF',
+  grey: '#8E95A3',
+  ask: '#FFB224',
+  fail: '#FF5C5C',
+  done: '#3DD68C',
+  run: '#5EC8E5',
+  seen: '#6B7280',
+  claude: '#D97757',
+  opencode: '#CFCECD',
+  antigravity: '#4285F4',
+  ink: '#0B0D12',
+  askHeadline: '#FFE3AE',
+  failHeadline: '#FFC2C2',
+  doneHeadline: '#BFF3D8',
+} as const;
 
-export interface StatePalette {
-  background: string;
-  border: string;
-  accent: string;
-  title: string;
-  detail: string;
-  badgeBackground: string;
-  badgeText: string;
+export function withAlpha(hex: string, alpha: number): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
 }
 
-export const stateColors: Record<ThreadState, StatePalette> = {
+export interface RowPalette {
+  background: string;
+  border: string;
+  icon: string;
+  titleOpacity: number;
+  metaOpacity: number;
+}
+
+export const rowPalettes: Record<ThreadState, RowPalette> = {
   asks: {
-    background: '#3a2a0c',
-    border: '#6b4e16',
-    accent: '#f5a524',
-    title: '#fff4dc',
-    detail: '#f2d9a6',
-    badgeBackground: '#f5a524',
-    badgeText: '#1f1502',
+    background: withAlpha(colors.ask, 0.14),
+    border: withAlpha(colors.ask, 0.4),
+    icon: colors.ask,
+    titleOpacity: 1,
+    metaOpacity: 0.65,
+  },
+  asks_muted: {
+    background: withAlpha(colors.white, 0.07),
+    border: withAlpha(colors.white, 0.14),
+    icon: colors.ask,
+    titleOpacity: 1,
+    metaOpacity: 0.65,
   },
   failed: {
-    background: '#2c1618',
-    border: '#5c2528',
-    accent: '#ef5350',
-    title: '#ffe3e1',
-    detail: '#e0a9a5',
-    badgeBackground: '#ef5350',
-    badgeText: '#2a0707',
+    background: withAlpha(colors.fail, 0.14),
+    border: withAlpha(colors.fail, 0.4),
+    icon: colors.fail,
+    titleOpacity: 1,
+    metaOpacity: 0.65,
   },
   done: {
-    background: '#12261b',
-    border: '#1f4d32',
-    accent: '#3fb950',
-    title: '#dcf5e3',
-    detail: '#9dc9ad',
-    badgeBackground: '#1f4d32',
-    badgeText: '#7ee292',
+    background: withAlpha(colors.white, 0.07),
+    border: withAlpha(colors.white, 0.14),
+    icon: colors.done,
+    titleOpacity: 1,
+    metaOpacity: 0.65,
   },
   running: {
-    background: '#132239',
-    border: '#23406b',
-    accent: '#58a6ff',
-    title: '#dceaff',
-    detail: '#9fbfe8',
-    badgeBackground: '#1d3a63',
-    badgeText: '#8cc4ff',
-  },
-  background: {
-    background: '#181d25',
-    border: '#2a313c',
-    accent: '#5a6678',
-    title: '#c3cad5',
-    detail: '#8b95a5',
-    badgeBackground: '#242b36',
-    badgeText: '#a3adbc',
+    background: withAlpha(colors.white, 0.07),
+    border: withAlpha(colors.white, 0.14),
+    icon: colors.run,
+    titleOpacity: 1,
+    metaOpacity: 0.65,
   },
   seen: {
-    background: '#101318',
-    border: '#1f252e',
-    accent: '#333c49',
-    title: '#7b8494',
-    detail: '#5d6675',
-    badgeBackground: '#181d25',
-    badgeText: '#7b8494',
+    background: withAlpha(colors.white, 0.035),
+    border: withAlpha(colors.white, 0.07),
+    icon: colors.seen,
+    titleOpacity: 0.55,
+    metaOpacity: 0.4,
   },
 };
+
+export interface HeroPalette {
+  accent: string;
+  headline: string;
+}
+
+export const heroPalettes: Record<HeroState, HeroPalette> = {
+  asks: { accent: colors.ask, headline: colors.askHeadline },
+  asks_muted: { accent: colors.ask, headline: colors.askHeadline },
+  failed: { accent: colors.fail, headline: colors.failHeadline },
+  done: { accent: colors.done, headline: colors.doneHeadline },
+};
+
+export interface FontFamilies {
+  light: string | undefined;
+  regular: string | undefined;
+  medium: string | undefined;
+  semibold: string | undefined;
+}
+
+export const geistFonts: FontFamilies = {
+  light: 'Geist_300Light',
+  regular: 'Geist_400Regular',
+  medium: 'Geist_500Medium',
+  semibold: 'Geist_600SemiBold',
+};
+
+export const systemFonts: FontFamilies = {
+  light: undefined,
+  regular: undefined,
+  medium: undefined,
+  semibold: undefined,
+};
+
+export const FontFamiliesContext = createContext<FontFamilies>(geistFonts);
+
+export function useFontFamilies(): FontFamilies {
+  return useContext(FontFamiliesContext);
+}

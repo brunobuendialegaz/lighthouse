@@ -96,6 +96,7 @@ export interface AgentConfig {
   doneSettleMs: number;      // 15000 por defecto (confirmación de "terminado")
   tempSensorHint?: string;   // sustituye a los sensores preferidos (p. ej. "k10temp", "coretemp")
   t3CacheDir?: string;       // carpeta caches de T3; solo en el PC principal. Sin ella, quotas: []
+  quotaProviders: string[];  // por defecto claudeAgent, opencode y antigravity
   fsRoot: string;            // "/" por defecto; en pruebas, una carpeta con ficheros de ejemplo
 }
 
@@ -262,7 +263,7 @@ Reglas, en este orden:
 
 ## `quotas`
 
-- **Qué hace:** lee la cuota de sesión de Claude, OpenCode y Antigravity de los ficheros que T3 ya guarda en `t3CacheDir` (`claudeAgent.json`, `opencode.json`, `antigravity.json`).
+- **Qué hace:** lee la cuota de sesión de los proveedores de `quotaProviders` (por defecto Claude, OpenCode y Antigravity) de los ficheros que T3 ya guarda en `t3CacheDir` (`<proveedor>.json`).
 - **Qué no hace:** no llama a los proveedores ni guarda nada. De cada fichero solo usa `usageLimits`; los datos de la cuenta no salen del PC.
 - **Firma:**
 

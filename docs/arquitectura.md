@@ -1,6 +1,6 @@
 # Arquitectura de Lighthouse
 
-> Propuesta, pendiente de aprobar. De todo esto solo existe la pantalla con datos de ejemplo en `mobile/`, que se trasladará a `apps/mobile`; el resto es diseño.
+> Propuesta, pendiente de aprobar. De todo esto solo existe la app con el diseño aprobado y datos de ejemplo en `mobile/`, que se trasladará a `apps/mobile`; el resto es diseño.
 
 ## Qué hace
 
@@ -220,6 +220,8 @@ La interfaz del módulo nativo se define al acabar la prueba de fase 0, no antes
 
 La 1.0 llega hasta la fase 5, con el apagado de pantalla incluido.
 
+Orden acordado (2027-01-02): primero las dos pruebas de la fase 0, la de T3 y la de la pantalla, las dos con prioridad; después la fase 1.
+
 ## Versión 2 (ideas, fuera de la 1.0)
 
 La 1.0 solo mira. Para una v2 quedan apuntadas, sin diseñar:
@@ -237,6 +239,18 @@ Visto en el código de T3 0.1.15, sin probar:
 - T3 ya transcribe voz, con modelos locales o en la nube. Habría que ver si el agente puede reutilizarlo.
 
 Qué cambia: deja de ser de solo lectura y el texto de las conversaciones llega al móvil, así que un móvil perdido podría dar órdenes a los agentes. Decidido: no se exige desbloqueo ni huella (el móvil se queda en casa) y los ajustes tendrán un interruptor para desactivar las respuestas desde el móvil. Antes de diseñarla queda por decidir una clave aparte para escribir, que el agente solo permita esas dos acciones, la confirmación antes de enviar y si se incluyen los permisos además de las preguntas.
+
+## Publicación (objetivo tras la 1.0)
+
+Primero se hace la 1.0 para uso propio, sin cerrar la puerta a publicarla para otras personas con Linux (las distribuciones con systemd, no todas).
+
+Desde ya: nada fijado a estos equipos ni a estos nombres, cualquier número de PC, proveedores de cuota y sensor de temperatura configurables.
+
+Queda para la publicación:
+- Instalar el programa del PC con un comando y emparejar el móvil con un QR; los ajustes a mano quedan como alternativa.
+- Repartir el APK (GitHub) o publicar en Google Play, que a una cuenta personal nueva le pide una prueba cerrada con 12 personas durante 14 días. Revisar entonces las condiciones de Google, también las de verificación de desarrolladores.
+- Cambiar el nombre: «Lighthouse» ya es una herramienta de Google.
+- Probar el apagado de pantalla en otros fabricantes.
 
 ## Sin verificar
 
